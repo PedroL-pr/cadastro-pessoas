@@ -1,0 +1,7 @@
+# Dados digitados no programa
+pessoas.json
+
+# Ambiente e segredos
+.venv/
+.env
+__pycache__/
