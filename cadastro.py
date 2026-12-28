@@ -1,34 +1,12 @@
-"""Cadastro de pessoas no terminal, com os dados salvos em pessoas.json."""
+"""Cadastro de pessoas no terminal, com os dados em um banco SQLite."""
 
-import json
+from banco import Cadastro
 
-ARQUIVO = "pessoas.json"
-
-
-# --- Salvar e carregar ---
-def salvar(pessoas: list[dict]) -> None:
-    with open(ARQUIVO, "w", encoding="utf-8") as arquivo:
-        json.dump(pessoas, arquivo, ensure_ascii=False, indent=4)
+MENU = """
+1 Adicionar | 2 Listar | 3 Buscar | 4 Editar | 5 Apagar
+6 Resumo por cidade | 7 Exportar para CSV | 0 Sair"""
 
 
-def carregar() -> list[dict]:
-    try:
-        with open(ARQUIVO, "r", encoding="utf-8") as arquivo:
-            return json.load(arquivo)
-    except FileNotFoundError:
-        return []
-
-
-# --- Criar uma ficha ---
-def criar_pessoa(nome: str, idade: int, cidade: str) -> dict:
-    if nome == "":
-        raise ValueError("o nome não pode ficar vazio")
-    if idade < 0:
-        raise ValueError("a idade não pode ser negativa")
-    return {"nome": nome, "idade": idade, "cidade": cidade}
-
-
-# --- Perguntar um número até ser válido ---
 def perguntar_numero(pergunta: str) -> int:
     while True:
         try:
@@ -37,74 +15,91 @@ def perguntar_numero(pergunta: str) -> int:
             print("Digite um número, como 20")
 
 
-# --- Consultar a lista ---
-def buscar_pessoa(pessoas: list[dict], nome: str) -> dict | None:
-    for pessoa in pessoas:
-        if pessoa["nome"].lower() == nome.lower():
-            return pessoa
-    return None
+def mostrar(pessoas: list[tuple]) -> None:
+    if not pessoas:
+        print("Nenhuma pessoa encontrada")
+    for id_pessoa, nome, idade, cidade in pessoas:
+        print(f"[{id_pessoa}] {nome}, {idade} anos, {cidade}")
 
 
-def contar_por_cidade(pessoas: list[dict]) -> dict:
-    contagem = {}
-    for pessoa in pessoas:
-        cidade = pessoa["cidade"]
-        contagem[cidade] = contagem.get(cidade, 0) + 1
-    return contagem
-
-
-# --- Uma função para cada opção do menu ---
-def adicionar(pessoas: list[dict]) -> None:
+def adicionar(cadastro: Cadastro) -> None:
     nome = input("Nome: ").strip()
     idade = perguntar_numero("Idade: ")
     cidade = input("Cidade: ").strip()
     try:
-        pessoa = criar_pessoa(nome, idade, cidade)
+        cadastro.adicionar(nome, idade, cidade)
     except ValueError as erro:
         print("Não foi possível cadastrar:", erro)
-        return
-    pessoas.append(pessoa)
-    salvar(pessoas)
-    print(f"{nome} foi cadastrado(a)")
+    else:
+        print(f"Cadastro feito: {nome}")
 
 
-def listar(pessoas: list[dict]) -> None:
-    for pessoa in sorted(pessoas, key=lambda p: p["idade"]):
-        print(f"{pessoa['nome']}, {pessoa['idade']} anos, {pessoa['cidade']}")
-
-
-def buscar(pessoas: list[dict]) -> None:
-    pessoa = buscar_pessoa(pessoas, input("Nome: ").strip())
+def escolher(cadastro: Cadastro) -> tuple | None:
+    pessoa = cadastro.pegar(perguntar_numero("Número da pessoa (entre colchetes na lista): "))
     if pessoa is None:
         print("Pessoa não encontrada")
+    return pessoa
+
+
+def editar(cadastro: Cadastro) -> None:
+    pessoa = escolher(cadastro)
+    if pessoa is None:
+        return
+    id_pessoa, nome, idade, cidade = pessoa
+    print("Aperte Enter para manter o valor atual")
+    # Se a resposta for vazia, o "or" usa o valor que já existia
+    nome = input(f"Nome ({nome}): ").strip() or nome
+    nova_idade = input(f"Idade ({idade}): ").strip() or idade
+    cidade = input(f"Cidade ({cidade}): ").strip() or cidade
+    try:
+        cadastro.editar(id_pessoa, nome, int(nova_idade), cidade)
+    except ValueError as erro:
+        print("Não foi possível editar:", erro)
     else:
-        print(f"{pessoa['nome']} mora em {pessoa['cidade']}")
+        print("Dados atualizados")
 
 
-def mostrar_cidades(pessoas: list[dict]) -> None:
-    for cidade, quantidade in contar_por_cidade(pessoas).items():
-        print(f"{cidade}: {quantidade}")
+def apagar(cadastro: Cadastro) -> None:
+    pessoa = escolher(cadastro)
+    if pessoa is None:
+        return
+    if input(f"Apagar {pessoa[1]}? Digite sim: ").strip().lower() == "sim":
+        cadastro.apagar(pessoa[0])
+        print("Pessoa apagada")
+    else:
+        print("Nada foi apagado")
 
 
-# --- O menu, que junta tudo ---
+def mostrar_resumo(cadastro: Cadastro) -> None:
+    for cidade, quantidade, media in cadastro.resumo_por_cidade():
+        print(f"{cidade}: {quantidade} pessoa(s), média de {media:.1f} anos")
+
+
 def main() -> None:
-    pessoas = carregar()
+    cadastro = Cadastro("pessoas.db")
     while True:
-        print("\n1 Adicionar | 2 Listar | 3 Buscar | 4 Cidades | 0 Sair")
+        print(MENU)
         opcao = input("Opção: ").strip()
         if opcao == "1":
-            adicionar(pessoas)
+            adicionar(cadastro)
         elif opcao == "2":
-            listar(pessoas)
+            mostrar(cadastro.listar())
         elif opcao == "3":
-            buscar(pessoas)
+            mostrar(cadastro.buscar(input("Parte do nome: ").strip()))
         elif opcao == "4":
-            mostrar_cidades(pessoas)
+            editar(cadastro)
+        elif opcao == "5":
+            apagar(cadastro)
+        elif opcao == "6":
+            mostrar_resumo(cadastro)
+        elif opcao == "7":
+            print(cadastro.exportar("pessoas.csv"), "pessoa(s) salvas em pessoas.csv")
         elif opcao == "0":
             print("Até mais!")
             break
         else:
             print("Opção inválida")
+    cadastro.fechar()
 
 
 if __name__ == "__main__":
