@@ -70,4 +70,4 @@ SQL (`INSERT`, `SELECT`, `UPDATE`, `DELETE`, `GROUP BY`), classes, módulos, tra
 
 ## Sobre
 
-Projeto de estudo, feito com ajuda de IA enquanto aprendo Python.
+Projeto de estudo, feito enquanto aprendo Python.
